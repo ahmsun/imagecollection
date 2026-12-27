@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Image Collection Gallery</title>
+  <style>
+    :root {
+      --bg: #0f1411;
+      --surface: #17201b;
+      --card: #1d2822;
+      --text: #f3f7f4;
+      --muted: #9eb0a5;
+      --accent: #52c48a;
+      --border: rgba(255, 255, 255, 0.1);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(15, 20, 17, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 5%;
+    }
+
+    .top-bar {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    h1 { font-size: 22px; }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    input, select, button {
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      padding: 10px 13px;
+      font: inherit;
+    }
+
+    input, select {
+      background: var(--surface);
+      color: var(--text);
+      outline: none;
+    }
+
+    button {
+      background: var(--accent);
+      color: #082014;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 24px auto;
+      padding: 0 5% 48px;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .chip {
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 13px;
+    }
+
+    .chip.active {
+      background: var(--accent);
+      color: #082014;
+      border-color: transparent;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card img {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+      cursor: pointer;
+      display: block;
+      background: #101713;
+    }
+
+    .card-body {
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-title { font-size: 14px; font-weight: 700; word-break: break-word; }
+    .card-cat { font-size: 12px; color: var(--muted); }
+
+    .del-btn {
+      background: rgba(255, 90, 90, 0.16);
+      color: #ff9c9c;
+      border: 1px solid rgba(255, 90, 90, 0.35);
+      padding: 6px 9px;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+
+    .modal, .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.8);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 30;
+    }
+
+    .modal.show, .lightbox.show { display: flex; }
+
+    .modal-box {
+      width: 100%;
+      max-width: 460px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .lightbox img {
+      max-width: 92vw;
+      max-height: 82vh;
+      border-radius: 14px;
+      object-fit: contain;
+    }
+
+    .lightbox-bar {
+      position: fixed;
+      bottom: 20px;
+      background: rgba(15, 20, 17, 0.92);
+      border: 1px solid var(--border);
+      padding: 10px 16px;
+      border-radius: 999px;
+      display: flex;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1d2822;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      display: none;
+      z-index: 50;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="top-bar">
+      <h1>🖼️ My Image Collection</h1>
+      <div class="controls">
+        <input id="searchInput" type="search" placeholder="Search title or tag..." oninput="render()" />
+        <button type="button" onclick="openModal()">+ Add Image</button>
+        <button type="button" class="secondary" onclick="resetCollection()">Reset</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="chips" id="chips"></div>
+    <div class="grid" id="grid"></div>
+
+    <!-- Default images defined directly in HTML (can be URLs or ./images/... paths) -->
+    <div id="seedImages" hidden>
+      <img data-title="Green Valley" data-cat="Nature" src="/images collection/shopimage.jpeg" alt="Green Valley" />
+      <img data-title="Fresh Citrus Mix" data-cat="Food" src="https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=900&q=80" alt="Fresh Citrus Mix" />
+      <img data-title="Modern Arch" data-cat="Architecture" src="https://images.unsplash.com/photo-1511818966892-d7d671e672a2?auto=format&fit=crop&w=900&q=80" alt="Modern Arch" />
+      <img data-title="Color Studio" data-cat="Art" src="https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=900&q=80" alt="Color Studio" />
+    <img data-title="Green Valley" data-cat="Nature" src="/images/guavava.jpeg" alt="Green Valley" />
+      <img data-title="Fresh Citrus Mix" data-cat="Food" src="https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=900&q=80" alt="Fresh Citrus Mix" />
+      <img data-title="Modern Arch" data-cat="Architecture" src="https://images.unsplash.com/photo-1511818966892-d7d671e672a2?auto=format&fit=crop&w=900&q=80" alt="Modern Arch" />
+      <img data-title="Color Studio" data-cat="Art" src="https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=900&q=80" alt="Color Studio" />
+      <img data-title="Green Valley" data-cat="Nature" src="/images/guavava.jpeg" alt="Green Valley" />
+      <img data-title="Fresh Citrus Mix" data-cat="Food" src="https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=900&q=80" alt="Fresh Citrus Mix" />
+      <img data-title="Modern Arch" data-cat="Architecture" src="https://images.unsplash.com/photo-1511818966892-d7d671e672a2?auto=format&fit=crop&w=900&q=80" alt="Modern Arch" />
+      <img data-title="Color Studio" data-cat="Art" src="https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=900&q=80" alt="Color Studio" />
+      <img data-title="Green Valley" data-cat="Nature" src="/images/guavava.jpeg" alt="Green Valley" />
+      <img data-title="Fresh Citrus Mix" data-cat="Food" src="https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=900&q=80" alt="Fresh Citrus Mix" />
+      <img data-title="Modern Arch" data-cat="Architecture" src="https://images.unsplash.com/photo-1511818966892-d7d671e672a2?auto=format&fit=crop&w=900&q=80" alt="Modern Arch" />
+      <img data-title="Color Studio" data-cat="Art" src="https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=900&q=80" alt="Color Studio" />
+      <img data-title="Green Valley" data-cat="Nature" src="/images/guavava.jpeg" alt="Green Valley" />
+      <img data-title="Fresh Citrus Mix" data-cat="Food" src="https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=900&q=80" alt="Fresh Citrus Mix" />
+      <img data-title="Modern Arch" data-cat="Architecture" src="https://images.unsplash.com/photo-1511818966892-d7d671e672a2?auto=format&fit=crop&w=900&q=80" alt="Modern Arch" />
+      <img data-title="Color Studio" data-cat="Art" src="https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=900&q=80" alt="Color Studio" />
+      <img data-title="Green Valley" data-cat="Nature" src="/images/guavava.jpeg" alt="Green Valley" />
+      <img data-title="Fresh Citrus Mix" data-cat="Food" src="https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=900&q=80" alt="Fresh Citrus Mix" />
+      <img data-title="Modern Arch" data-cat="Architecture" src="https://images.unsplash.com/photo-1511818966892-d7d671e672a2?auto=format&fit=crop&w=900&q=80" alt="Modern Arch" />
+      <img data-title="Color Studio" data-cat="Art" src="https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=900&q=80" alt="Color Studio" />
+      <img data-title="Green Valley" data-cat="Nature" src="/images/guavava.jpeg" alt="Green Valley" />
+      <img data-title="Fresh Citrus Mix" data-cat="Food" src="https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=900&q=80" alt="Fresh Citrus Mix" />
+      <img data-title="Modern Arch" data-cat="Architecture" src="https://images.unsplash.com/photo-1511818966892-d7d671e672a2?auto=format&fit=crop&w=900&q=80" alt="Modern Arch" />
+      <img data-title="Color Studio" data-cat="Art" src="https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=900&q=80" alt="Color Studio" />
+      <img data-title="Green Valley" data-cat="Nature" src="/images/guavava.jpeg" alt="Green Valley" />
+      <img data-title="Fresh Citrus Mix" data-cat="Food" src="https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=900&q=80" alt="Fresh Citrus Mix" />
+      <img data-title="Modern Arch" data-cat="Architecture" src="https://images.unsplash.com/photo-1511818966892-d7d671e672a2?auto=format&fit=crop&w=900&q=80" alt="Modern Arch" />
+      <img data-title="Color Studio" data-cat="Art" src="https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=900&q=80" alt="Color Studio" />
+      <img data-title="Green Valley" data-cat="Nature" src="/images/guavava.jpeg" alt="Green Valley" />
+      <img data-title="Fresh Citrus Mix" data-cat="Food" src="https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=900&q=80" alt="Fresh Citrus Mix" />
+      <img data-title="Modern Arch" data-cat="Architecture" src="https://images.unsplash.com/photo-1511818966892-d7d671e672a2?auto=format&fit=crop&w=900&q=80" alt="Modern Arch" />
+      <img data-title="Color Studio" data-cat="Art" src="https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=900&q=80" alt="Color Studio" />
+      <img data-title="Green Valley" data-cat="Nature" src="/images/guavava.jpeg" alt="Green Valley" />
+      <img data-title="Fresh Citrus Mix" data-cat="Food" src="https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=900&q=80" alt="Fresh Citrus Mix" />
+      <img data-title="Modern Arch" data-cat="Architecture" src="https://images.unsplash.com/photo-1511818966892-d7d671e672a2?auto=format&fit=crop&w=900&q=80" alt="Modern Arch" />
+      <img data-title="Color Studio" data-cat="Art" src="https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=900&q=80" alt="Color Studio" />
+      <img data-title="Green Valley" data-cat="Nature" src="/images/guavava.jpeg" alt="Green Valley" />
+      <img data-title="Fresh Citrus Mix" data-cat="Food" src="https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=900&q=80" alt="Fresh Citrus Mix" />
+      <img data-title="Modern Arch" data-cat="Architecture" src="https://images.unsplash.com/photo-1511818966892-d7d671e672a2?auto=format&fit=crop&w=900&q=80" alt="Modern Arch" />
+      <img data-title="Color Studio" data-cat="Art" src="https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=900&q=80" alt="Color Studio" />
+      <img data-title="Green Valley" data-cat="Nature" src="/images/guavava.jpeg" alt="Green Valley" />
+      <img data-title="Fresh Citrus Mix" data-cat="Food" src="https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=900&q=80" alt="Fresh Citrus Mix" />
+      <img data-title="Modern Arch" data-cat="Architecture" src="https://images.unsplash.com/photo-1511818966892-d7d671e672a2?auto=format&fit=crop&w=900&q=80" alt="Modern Arch" />
+      <img data-title="Color Studio" data-cat="Art" src="https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=900&q=80" alt="Color Studio" />
+      <img data-title="Green Valley" data-cat="Nature" src="/images/guavava.jpeg" alt="Green Valley" />
+      <img data-title="Fresh Citrus Mix" data-cat="Food" src="https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=900&q=80" alt="Fresh Citrus Mix" />
+      <img data-title="Modern Arch" data-cat="Architecture" src="https://images.unsplash.com/photo-1511818966892-d7d671e672a2?auto=format&fit=crop&w=900&q=80" alt="Modern Arch" />
+      <img data-title="Color Studio" data-cat="Art" src="https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=900&q=80" alt="Color Studio" />
+      <img data-title="Green Valley" data-cat="Nature" src="/images/guavava.jpeg" alt="Green Valley" />
+      <img data-title="Fresh Citrus Mix" data-cat="Food" src="https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=900&q=80" alt="Fresh Citrus Mix" />
+      <img data-title="Modern Arch" data-cat="Architecture" src="https://images.unsplash.com/photo-1511818966892-d7d671e672a2?auto=format&fit=crop&w=900&q=80" alt="Modern Arch" />
+      <img data-title="Color Studio" data-cat="Art" src="https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=900&q=80" alt="Color Studio" />
+      <img data-title="Green Valley" data-cat="Nature" src="/images/guavava.jpeg" alt="Green Valley" />
+      <img data-title="Fresh Citrus Mix" data-cat="Food" src="https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=900&q=80" alt="Fresh Citrus Mix" />
+      <img data-title="Modern Arch" data-cat="Architecture" src="https://images.unsplash.com/photo-1511818966892-d7d671e672a2?auto=format&fit=crop&w=900&q=80" alt="Modern Arch" />
+      <img data-title="Color Studio" data-cat="Art" src="https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=900&q=80" alt="Color Studio" />
+      <img data-title="Green Valley" data-cat="Nature" src="/images/guavava.jpeg" alt="Green Valley" />
+      <img data-title="Fresh Citrus Mix" data-cat="Food" src="https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=900&q=80" alt="Fresh Citrus Mix" />
+      <img data-title="Modern Arch" data-cat="Architecture" src="https://images.unsplash.com/photo-1511818966892-d7d671e672a2?auto=format&fit=crop&w=900&q=80" alt="Modern Arch" />
+      <img data-title="Color Studio" data-cat="Art" src="https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=900&q=80" alt="Color Studio" />
+      <img data-title="Green Valley" data-cat="Nature" src="/images/guavava.jpeg" alt="Green Valley" />
+      <img data-title="Fresh Citrus Mix" data-cat="Food" src="https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=900&q=80" alt="Fresh Citrus Mix" />
+      <img data-title="Modern Arch" data-cat="Architecture" src="https://images.unsplash.com/photo-1511818966892-d7d671e672a2?auto=format&fit=crop&w=900&q=80" alt="Modern Arch" />
+      <img data-title="Color Studio" data-cat="Art" src="https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=900&q=80" alt="Color Studio" />
+      <img data-title="Green Valley" data-cat="Nature" src="/images/guavava.jpeg" alt="Green Valley" />
+      <img data-title="Fresh Citrus Mix" data-cat="Food" src="https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=900&q=80" alt="Fresh Citrus Mix" />
+      <img data-title="Modern Arch" data-cat="Architecture" src="https://images.unsplash.com/photo-1511818966892-d7d671e672a2?auto=format&fit=crop&w=900&q=80" alt="Modern Arch" />
+      <img data-title="Color Studio" data-cat="Art" src="https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=900&q=80" alt="Color Studio" />
+      <img data-title="Green Valley" data-cat="Nature" src="/images/guavava.jpeg" alt="Green Valley" />
+      <img data-title="Fresh Citrus Mix" data-cat="Food" src="https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=900&q=80" alt="Fresh Citrus Mix" />
+      <img data-title="Modern Arch" data-cat="Architecture" src="https://images.unsplash.com/photo-1511818966892-d7d671e672a2?auto=format&fit=crop&w=900&q=80" alt="Modern Arch" />
+      <img data-title="Color Studio" data-cat="Art" src="https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=900&q=80" alt="Color Studio" />
+      <img data-title="Green Valley" data-cat="Nature" src="/images/guavava.jpeg" alt="Green Valley" />
+      <img data-title="Fresh Citrus Mix" data-cat="Food" src="https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=900&q=80" alt="Fresh Citrus Mix" />
+      <img data-title="Modern Arch" data-cat="Architecture" src="https://images.unsplash.com/photo-1511818966892-d7d671e672a2?auto=format&fit=crop&w=900&q=80" alt="Modern Arch" />
+      <img data-title="Color Studio" data-cat="Art" src="https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=900&q=80" alt="Color Studio" />
+      <img data-title="Green Valley" data-cat="Nature" src="/images/guavava.jpeg" alt="Green Valley" />
+      <img data-title="Fresh Citrus Mix" data-cat="Food" src="https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=900&q=80" alt="Fresh Citrus Mix" />
+      <img data-title="Modern Arch" data-cat="Architecture" src="https://images.unsplash.com/photo-1511818966892-d7d671e672a2?auto=format&fit=crop&w=900&q=80" alt="Modern Arch" />
+      <img data-title="Color Studio" data-cat="Art" src="https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=900&q=80" alt="Color Studio" />
+      <img data-title="Green Valley" data-cat="Nature" src="/images/guavava.jpeg" alt="Green Valley" />
+      <img data-title="Fresh Citrus Mix" data-cat="Food" src="https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=900&q=80" alt="Fresh Citrus Mix" />
+      <img data-title="Modern Arch" data-cat="Architecture" src="https://images.unsplash.com/photo-1511818966892-d7d671e672a2?auto=format&fit=crop&w=900&q=80" alt="Modern Arch" />
+      <img data-title="Color Studio" data-cat="Art" src="https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=900&q=80" alt="Color Studio" />
+      <img data-title="Green Valley" data-cat="Nature" src="/images/guavava.jpeg" alt="Green Valley" />
+      <img data-title="Fresh Citrus Mix" data-cat="Food" src="https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=900&q=80" alt="Fresh Citrus Mix" />
+      <img data-title="Modern Arch" data-cat="Architecture" src="https://images.unsplash.com/photo-1511818966892-d7d671e672a2?auto=format&fit=crop&w=900&q=80" alt="Modern Arch" />
+      <img data-title="Color Studio" data-cat="Art" src="https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=900&q=80" alt="Color Studio" />
+      <img data-title="Green Valley" data-cat="Nature" src="/images/guavava.jpeg" alt="Green Valley" />
+      <img data-title="Fresh Citrus Mix" data-cat="Food" src="https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=900&q=80" alt="Fresh Citrus Mix" />
+      <img data-title="Modern Arch" data-cat="Architecture" src="https://images.unsplash.com/photo-1511818966892-d7d671e672a2?auto=format&fit=crop&w=900&q=80" alt="Modern Arch" />
+      <img data-title="Color Studio" data-cat="Art" src="https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=900&q=80" alt="Color Studio" />
+      <img data-title="Green Valley" data-cat="Nature" src="/images/guavava.jpeg" alt="Green Valley" />
+      <img data-title="Fresh Citrus Mix" data-cat="Food" src="https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=900&q=80" alt="Fresh Citrus Mix" />
+      <img data-title="Modern Arch" data-cat="Architecture" src="https://images.unsplash.com/photo-1511818966892-d7d671e672a2?auto=format&fit=crop&w=900&q=80" alt="Modern Arch" />
+      <img data-title="Color Studio" data-cat="Art" src="https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=900&q=80" alt="Color Studio" />
+      
+    </div>
+  </main>
+
+  <div class="modal" id="addModal" onclick="if(event.target===this)closeModal()">
+    <form class="modal-box" id="addForm">
+      <h2>Add Local or Online Image</h2>
+      <input id="imgTitle" required placeholder="Title (e.g. Sunset Hills)" />
+      <select id="imgCat">
+        <option>Nature</option>
+        <option>Food</option>
+        <option>Architecture</option>
+        <option>Art</option>
+      </select>
+      <label class="hint" for="imgFile">Choose local image(s) from device:</label>
+      <input id="imgFile" type="file" accept="image/*" multiple />
+      <input id="imgUrl" type="url" placeholder="Or paste image URL (https://... or ./images/photo.jpg)" />
+      <p class="hint">Tip: Local files browser ke <code>localStorage</code> mein save hote hain (limit ~5 MB).</p>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button type="button" class="secondary" onclick="closeModal()">Cancel</button>
+        <button type="submit">Save</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="lightbox" id="lightbox" onclick="if(event.target===this)closeLightbox()">
+    <img id="lightboxImg" alt="" />
+    <div class="lightbox-bar">
+      <span id="lightboxCaption"></span>
+      <button type="button" class="secondary" onclick="closeLightbox()">Close</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = "my_image_collection_html_seed_v1";
+
+    function getHtmlSeedImages() {
+      const imgs = [...document.querySelectorAll("#seedImages img")];
+      return imgs.map((img, i) => ({
+        id: i + 1,
+        title: img.dataset.title || img.alt || `Image ${i + 1}`,
+        cat: img.dataset.cat || "General",
+        url: img.getAttribute("src") || ""
+      })).filter(item => item.url);
+    }
+
+    const seedImages = getHtmlSeedImages();
+    let items = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || seedImages;
+    let activeCat = "All";
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.display = "block";
+      clearTimeout(showToast.t);
+      showToast.t = setTimeout(() => (el.style.display = "none"), 2600);
+    }
+
+    function save() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+        return true;
+      } catch {
+        showToast("Storage full! Kuch purani images delete karein.");
+        return false;
+      }
+    }
+
+    function escapeAttr(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;")
+        .replace(/</g, "&lt;");
+    }
+
+    function renderChips() {
+      const cats = ["All", ...new Set(items.map(i => i.cat))];
+      document.getElementById("chips").innerHTML = cats.map(c =>
+        `<button class="chip ${c === activeCat ? "active" : ""}" onclick="setCat('${escapeAttr(c)}')">${escapeAttr(c)}</button>`
+      ).join("");
+    }
+
+    function setCat(c) {
+      activeCat = c;
+      render();
+    }
+
+    function render() {
+      renderChips();
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const filtered = items.filter(i =>
+        (activeCat === "All" || i.cat === activeCat) &&
+        (!q || i.title.toLowerCase().includes(q) || i.cat.toLowerCase().includes(q))
+      );
+
+      document.getElementById("grid").innerHTML = filtered.length
+        ? filtered.map(i => `
+          <article class="card">
+            <img src="${escapeAttr(i.url)}" alt="${escapeAttr(i.title)}" loading="lazy" onclick="openLightboxById(${i.id})" />
+            <div class="card-body">
+              <div>
+                <div class="card-title">${escapeAttr(i.title)}</div>
+                <div class="card-cat">${escapeAttr(i.cat)}</div>
+              </div>
+              <button class="del-btn" onclick="removeItem(${i.id})">Delete</button>
+            </div>
+          </article>
+        `).join("")
+        : `<p style="color:var(--muted)">No images found.</p>`;
+    }
+
+    function openModal() { document.getElementById("addModal").classList.add("show"); }
+    function closeModal() { document.getElementById("addModal").classList.remove("show"); }
+
+    function openLightboxById(id) {
+      const item = items.find(i => i.id === id);
+      if (!item) return;
+      document.getElementById("lightboxImg").src = item.url;
+      document.getElementById("lightboxCaption").textContent = `${item.title} (${item.cat})`;
+      document.getElementById("lightbox").classList.add("show");
+    }
+
+    function closeLightbox() { document.getElementById("lightbox").classList.remove("show"); }
+
+    function removeItem(id) {
+      items = items.filter(i => i.id !== id);
+      save();
+      render();
+    }
+
+    function resetCollection() {
+      items = [...seedImages];
+      activeCat = "All";
+      save();
+      render();
+      showToast("Reset to HTML images.");
+    }
+
+    function readFileAsDataURL(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    document.getElementById("addForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      const title = document.getElementById("imgTitle").value.trim();
+      const cat = document.getElementById("imgCat").value;
+      const url = document.getElementById("imgUrl").value.trim();
+      const files = [...document.getElementById("imgFile").files];
+
+      if (!files.length && !url) {
+        showToast("Local image select karein ya URL daalein.");
+        return;
+      }
+
+      const prevItems = [...items];
+
+      try {
+        if (files.length) {
+          const dataUrls = await Promise.all(files.map(readFileAsDataURL));
+          dataUrls.forEach((src, idx) => {
+            items.unshift({
+              id: Date.now() + idx,
+              title: files.length > 1 ? `${title} (${idx + 1})` : title,
+              cat,
+              url: src
+            });
+          });
+        } else {
+          items.unshift({ id: Date.now(), title, cat, url });
+        }
+
+        if (!save()) {
+          items = prevItems;
+          return;
+        }
+
+        e.target.reset();
+        closeModal();
+        render();
+        showToast("Image saved!");
+      } catch {
+        items = prevItems;
+        showToast("Image load nahi ho saki.");
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>
